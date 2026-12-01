@@ -6,6 +6,13 @@ struct SettingsView: View {
     @EnvironmentObject var host: ProfileHost
     @Environment(\.dismiss) private var dismiss
 
+    private var ollamaSummary: String {
+        let ollama = model.settings.ollamaBrain
+        if model.activeModel.isOllama { return "ACTIVO · \(ollama.model) en tu PC" }
+        if ollama.isConfigured { return "Configurado · \(ollama.address)" }
+        return "Qwen3 en tu PC por Wi-Fi, sin cuotas"
+    }
+
     var body: some View {
         List {
             Section("Perfil") {
@@ -25,6 +32,9 @@ struct SettingsView: View {
                 NavigationLink { CloudBrainView() } label: {
                     row(icon: "cloud", title: "Cerebro en la nube", detail: model.activeModel.isCloud ? "ACTIVO · una IA grande en línea" : "Opcional · clave gratuita, más inteligente", status: nil)
                 }.accessibilityIdentifier("settings-cloud")
+                NavigationLink { OllamaView() } label: {
+                    row(icon: "desktopcomputer", title: "Ollama — ThinkPad", detail: ollamaSummary, status: nil)
+                }.accessibilityIdentifier("settings-ollama")
                 row(icon: model.isOnline ? "wifi" : "wifi.slash", title: "Conexión",
                     detail: model.isOnline ? "En línea. El modelo local funciona igual sin internet." : "Sin conexión. Todo sigue funcionando en modo local.", status: nil)
                 NavigationLink { UsageView() } label: {

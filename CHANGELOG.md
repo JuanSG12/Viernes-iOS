@@ -4,6 +4,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 
 
 
+## [0.9.0-dev] — Ollama en tu red local (Qwen3 en el ThinkPad)
+
+- **Cerebro «Ollama — ThinkPad»** (`OllamaProtocol.swift`, `OllamaEngine.swift`, Ajustes › Cerebro › Ollama): `POST /api/chat` con streaming NDJSON, `think: false` (con reintento sin ese campo si el servidor lo rechaza), `num_ctx` explícito (8192 por defecto), `keep_alive` 30 min. `GET /api/tags` lista los modelos (se elige tocando uno) y `GET /api/version` avisa de versiones sin `think` (< 0.9).
+- **Red local solamente**: se aceptan IP privadas y nombres `.local`; `localhost`/127.0.0.1 y direcciones públicas se rechazan antes de enviar nada. HTTP solo hacia la red local (`NSAllowsLocalNetworking`); el resto de la app sigue exigiendo HTTPS. Sin claves.
+- **Sin proveedores externos con Ollama activo**: el enrutador no interviene y las imágenes solo se leen con OCR en el iPhone (no se ofrece Groq/Gemini de visión).
+- **Herramientas reales** con el protocolo de texto de siempre; las confirmaciones no cambian. El ahorro de tokens se aplica también a Ollama (prompts cortos = primera respuesta más rápida en un PC sin GPU).
+- Errores claros: PC apagado o fuera de la red, modelo sin descargar (`ollama pull …`), sin memoria, respuesta cortada. Guía y comandos de firewall en `OLLAMA.md`.
+- Medido en el PC de desarrollo (i7-1165G7, solo CPU): qwen3:8b ≈ 2,5–3 tok/s y ≈ 59 s al leer un prompt nuevo de ≈ 960 tokens (≈ 5 s con el prefijo en caché).
+
 ## [0.8.1-dev] — Motor de inteligencia, ahorro de tokens y disponibilidad multiproveedor
 
 Tras la primera prueba en el iPhone (Groq pedía esperar siempre, OpenAI decía «límite diario» sin haber usado nada, Gemini daba «modelo no encontrado», «Consumo» no se encontraba):

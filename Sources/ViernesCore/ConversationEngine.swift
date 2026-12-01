@@ -245,7 +245,7 @@ public actor ConversationEngine {
         var routed: LanguageModelEngine?
         if engineOverride == nil, let provider = routeProvider { routed = await provider(analysis.kind) }
         let brain: LanguageModelEngine = engineOverride ?? routed ?? engine
-        let optimize: Bool = config.optimizeTokens && brain.descriptor.isCloud
+        let optimize: Bool = config.optimizeTokens && brain.descriptor.runsOnServer
         diagnose("petición: \(analysis.kind.rawValue) (\(analysis.reason)); cerebro: \(brain.descriptor.displayName)\(optimize ? "; ahorro de tokens" : "")")
 
         history.append(ChatMessage(role: .user, text: trimmed, date: clock(), attachments: bundle?.refs))
@@ -408,7 +408,7 @@ public actor ConversationEngine {
             let selfContained: Bool = trimmed.count >= 25
             let previous: [String] = selfContained ? [] : turns.dropLast().map(\.content)
             let context: String = (previous + contextMemories.map(\.text)).joined(separator: "\u{1F}")
-            cacheKey = ResponseCache.key(provider: "nube", model: brain.descriptor.displayName, userText: trimmed, context: context)
+            cacheKey = ResponseCache.key(provider: brain.descriptor.isOllama ? "ollama" : "nube", model: brain.descriptor.displayName, userText: trimmed, context: context)
         }
         var servedFromCache = false
         var displayText = ""

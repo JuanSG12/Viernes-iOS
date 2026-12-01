@@ -8,6 +8,8 @@ public enum ModelBackend: Equatable, Sendable {
     /// Modelo en la nube vía API compatible con OpenAI (Groq, Gemini…) con una clave gratuita del usuario.
     /// El texto de la conversación SALE del teléfono hacia el proveedor elegido.
     case cloud
+    /// Modelo servido por Ollama en un PC de la red local (p. ej. Qwen3 en el ThinkPad). Sin proveedor externo ni clave.
+    case ollama
 }
 
 public struct ModelDescriptor: Identifiable, Equatable, Sendable {
@@ -27,8 +29,11 @@ public struct ModelDescriptor: Identifiable, Equatable, Sendable {
 
     public var isSystemModel: Bool { backend == .appleFoundation }
     public var isCloud: Bool { backend == .cloud }
-    /// El texto de la conversación sale del dispositivo hacia un servidor.
-    public var sendsTextOffDevice: Bool { isCloud }
+    public var isOllama: Bool { backend == .ollama }
+    /// El texto de la conversación sale del dispositivo hacia un servidor (en la nube o, con Ollama, tu propio PC).
+    public var sendsTextOffDevice: Bool { isCloud || isOllama }
+    /// Cerebro que corre en un servidor y no en el iPhone: se aplica el ahorro de tokens (prompts cortos = respuestas más rápidas).
+    public var runsOnServer: Bool { isCloud || isOllama }
     /// Pesos descargados y cargados en la memoria del iPhone (MLX).
     public var usesLocalWeights: Bool { if case .mlx = backend { return true }; return false }
     public var requiresDownload: Bool { approxDownloadMB > 0 }
@@ -101,8 +106,24 @@ public enum ModelCatalog {
         notes: "Modelo grande en un servidor (Groq o Gemini). Conversa como una IA de verdad, pero tus mensajes salen del iPhone."
     )
 
+    public static let ollamaID = "ollama.lan"
+
+    /// «Ollama — ThinkPad»: el modelo corre en tu PC y el iPhone lo usa por Wi-Fi. Fuera de `all` por la misma razón que la nube.
+    public static func ollamaDescriptor(model: String) -> ModelDescriptor {
+        ModelDescriptor(
+            id: ollamaID, displayName: "Ollama — ThinkPad (\(model))",
+            backend: .ollama, approxDownloadMB: 0, minDeviceRAMGB: 0,
+            license: "Según el modelo instalado en Ollama", spanishQuality: 4,
+            emitsThinkTags: model.lowercased().contains("qwen3"),
+            notes: "Modelo en tu PC con Ollama, usado por Wi-Fi. Sin cuotas ni proveedores externos; el texto solo viaja por tu red local."
+        )
+    }
+
+    public static var ollamaDescriptor: ModelDescriptor { ollamaDescriptor(model: OllamaSettings.defaultModel) }
+
     public static func descriptor(id: String) -> ModelDescriptor? {
         if id == cloudID { return cloudDescriptor }
+        if id == ollamaID { return ollamaDescriptor }
         return all.first { $0.id == id }
     }
 }

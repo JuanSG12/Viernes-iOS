@@ -76,6 +76,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var routing: RoutingSettings?
     /// Ahorro de tokens con cerebros en la nube. `nil` = encendido.
     public var tokenSaver: Bool?
+    /// Ollama en la red local (dirección, puerto, modelo). Opcional por la misma razón que `cloud`.
+    public var ollama: OllamaSettings?
 
     public var routingSettings: RoutingSettings { routing ?? .default }
     public var tokenSaverEnabled: Bool { tokenSaver ?? true }
@@ -123,6 +125,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         copy.profile = profile?.sanitized()
         copy.usage = usage?.sanitized()
         copy.routing = routing?.sanitized()
+        copy.ollama = ollama?.sanitized()
         if let companion = companion,
            !(CompanionAddress.validate(host: companion.host, port: companion.port) && CompanionFingerprint.normalize(companion.fingerprint) != nil) {
             copy.companion = nil     // un dato inválido (o una dirección que no es de la red local) no se conserva

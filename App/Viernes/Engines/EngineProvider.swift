@@ -23,10 +23,13 @@ enum EngineProvider {
         return CloudEngine(descriptor: descriptor, settings: settings, usage: usage)
     }
 
-    static func makeEngine(for descriptor: ModelDescriptor, cloud: CloudBrainSettings = .default, usage: UsageHooks? = nil) -> LanguageModelEngine? {
+    static func makeEngine(for descriptor: ModelDescriptor, cloud: CloudBrainSettings = .default, ollama: OllamaSettings = .default,
+                           usage: UsageHooks? = nil) -> LanguageModelEngine? {
         switch descriptor.backend {
         case .cloud:
             return makeCloudEngine(descriptor: descriptor, settings: cloud, usage: usage)
+        case .ollama:
+            return OllamaEngine(descriptor: descriptor, settings: ollama)
         case .appleFoundation:
             #if canImport(FoundationModels)
             if #available(iOS 26.0, *) { return FoundationModelsEngine() }

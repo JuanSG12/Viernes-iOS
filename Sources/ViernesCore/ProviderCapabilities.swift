@@ -117,6 +117,11 @@ public enum CapabilityMatrix {
             return BrainProfile(
                 id: descriptor.id, displayName: descriptor.displayName, providerID: nil, model: nil, isCloud: false,
                 capabilities: ModelCapabilities(excerptBudgetChars: 2_500, note: "Modelo local pequeño: solo texto y poco contexto."))
+        case .ollama:
+            return BrainProfile(
+                id: descriptor.id, displayName: descriptor.displayName, providerID: nil, model: nil, isCloud: false,
+                capabilities: ModelCapabilities(excerptBudgetChars: 6_000,
+                                                note: "Modelo de Ollama en tu PC: solo texto. Las imágenes no se envían; solo se lee su texto con OCR en el iPhone."))
         case .cloud:
             let settings = cloud.sanitized()
             let preset = settings.preset

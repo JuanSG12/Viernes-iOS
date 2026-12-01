@@ -376,6 +376,22 @@ final class ViernesUITests: XCTestCase {
         XCTAssertTrue(status.label.contains("Gastado"), status.label)
     }
 
+    func testOllamaScreenIsReachableAndRefusesToTestWithoutAnAddress() {
+        let app = launch()
+        openSettingsRow(app, "settings-ollama")
+        XCTAssertTrue(field(app, "ollama-host").waitForExistence(timeout: 5), "Falta el campo de la dirección del ThinkPad")
+        let test = app.buttons["ollama-test"]
+        reveal(test, in: app)
+        XCTAssertTrue(test.exists, "Falta el botón de probar la conexión")
+        test.tap()
+        let error = field(app, "ollama-error")
+        XCTAssertTrue(error.waitForExistence(timeout: 5), "Sin dirección debe decir qué falta")
+        XCTAssertTrue(error.label.contains("IP del ThinkPad"), "«\(error.label)»")
+        let activate = app.buttons["ollama-activate"]
+        reveal(activate, in: app)
+        XCTAssertTrue(activate.exists, "Falta el botón para usar Ollama como cerebro")
+    }
+
     func testPersonalityShowsExactlyWhatIsAddedToTheModel() {
         let app = launch()
         openSettingsRow(app, "settings-personality")

@@ -304,12 +304,17 @@ final class AppModel: ObservableObject {
 
     func activateModel(id: String) async {
         loadTask?.cancel()
-        let descriptor = ModelCatalog.descriptor(id: id) ?? ModelCatalog.all[0]
+        let descriptor: ModelDescriptor
+        if id == ModelCatalog.ollamaID {
+            descriptor = ModelCatalog.ollamaDescriptor(model: settings.ollamaBrain.model)
+        } else {
+            descriptor = ModelCatalog.descriptor(id: id) ?? ModelCatalog.all[0]
+        }
         await engine.unload()
         activeModel = descriptor
         if settings.selectedModelID != descriptor.id { settings.selectedModelID = descriptor.id }
 
-        if let real = EngineProvider.makeEngine(for: descriptor, cloud: settings.cloudBrain, usage: usageHooks) {
+        if let real = EngineProvider.makeEngine(for: descriptor, cloud: settings.cloudBrain, ollama: settings.ollamaBrain, usage: usageHooks) {
             engine = real
             // Si el proveedor pide esperar (límite del plan gratuito), la pantalla lo dice en vez de parecer colgada.
             if let reporting = real as? EngineStatusReporting {
@@ -372,6 +377,12 @@ final class AppModel: ObservableObject {
         Task { await activateModel(id: ModelCatalog.cloudID) }
     }
 
+    /// Reconstruye el motor Ollama tras guardar otra dirección, puerto o modelo.
+    func refreshOllamaEngine() {
+        guard activeModel.isOllama else { return }
+        Task { await activateModel(id: ModelCatalog.ollamaID) }
+    }
+
     func deleteDownload(of model: ModelDescriptor) {
         guard case .mlx(let repo) = model.backend else { return }
         Task {
@@ -400,7 +411,7 @@ final class AppModel: ObservableObject {
             memoryPolicy: settings.memory, claudeMode: settings.claude.mode, spokenOutput: settings.voice.speakResponses,
             // Nube: cada petición cuenta contra los tokens por minuto del plan gratuito (y una orden suele hacer dos peticiones),
             // así que el historial enviado se mantiene moderado.
-            historyCharBudget: activeModel.isCloud ? 7_000 : (activeModel.isSystemModel ? 4_500 : 6_000),
+            historyCharBudget: activeModel.runsOnServer ? 7_000 : (activeModel.isSystemModel ? 4_500 : 6_000),
             calendarReadEnabled: settings.calendarReadEnabled, contactsReadEnabled: settings.contactsReadEnabled,
             libraryEnabled: settings.attachmentSettings.libraryOn, askBeforeCloudLibrary: settings.attachmentSettings.askBeforeCloud,
             profile: settings.profileSettings, webResearchEnabled: Self.webEnabled(settings),
@@ -427,6 +438,7 @@ final class AppModel: ObservableObject {
         if settings.profile != old.profile { tools.defaultRegion = settings.profileSettings.region; tools.webLanguage = settings.profileSettings.responseLanguage }
         if settings.web != old.web { tools.webProvider = settings.webSettings.provider; Task { await pushConversationConfig() } }
         if settings.cloudBrain != old.cloudBrain { refreshCloudEngine() }
+        if settings.ollamaBrain != old.ollamaBrain { refreshOllamaEngine() }
         if settings.tokenSaver != old.tokenSaver { Task { await pushConversationConfig() } }
         if settings.recognitionLocale != old.recognitionLocale {
             voices = SpeechSpeaker.rankedSpanishVoices(preferredLanguage: settings.recognitionLocale)
@@ -815,8 +827,13 @@ final class AppModel: ObservableObject {
     }
 
     private func routingContext(current: BrainProfile) -> RoutingContext {
-        RoutingContext(current: current,
-                       providersWithKey: Set(CloudProviders.all.filter { CloudKeyStore.hasKey(providerID: $0.id) }.map { $0.id }),
+        // Con Ollama elegido no se ofrece ningún proveedor externo para leer imágenes: solo el OCR en el iPhone.
+        var keyed = Set<String>()
+        if !activeModel.isOllama {
+            for preset in CloudProviders.all where CloudKeyStore.hasKey(providerID: preset.id) { keyed.insert(preset.id) }
+        }
+        return RoutingContext(current: current,
+                       providersWithKey: keyed,
                        cloud: settings.cloudBrain, visionOverrides: settings.attachmentSettings.visionModels,
                        online: isOnline, askBeforeCloud: settings.attachmentSettings.askBeforeCloud, canOCRLocally: true)
     }
@@ -915,7 +932,8 @@ final class AppModel: ObservableObject {
     @MainActor
     func routedEngine(for kind: RequestClass) -> LanguageModelEngine? {
         let routing = settings.routingSettings
-        guard routing.enabled else { lastRouteNote = nil; return nil }
+        // Con Ollama elegido nada sale a proveedores externos: el enrutador no interviene.
+        guard routing.enabled, !activeModel.isOllama else { lastRouteNote = nil; return nil }
         let policies = settings.usageSettings
         var configured = Set<String>()
         var authorized = Set<String>()
