@@ -302,7 +302,8 @@ final class ViernesUITests: XCTestCase {
         // Ya no aparece al buscar lo mismo. El borrado y la nueva búsqueda son asíncronos: el resultado viejo sigue en pantalla unos
         // instantes, así que se ESPERA a que desaparezca (`waitForExistence` devolvería «sí existe» al instante).
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.buttons["library-hit"].firstMatch)
-        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 15), .completed, "Lo borrado deja de aparecer en las búsquedas")
+        // El runner Intel del CI es lento (esta prueba tarda 3-5 minutos): margen amplio; el código refresca la búsqueda al cambiar la biblioteca.
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 45), .completed, "Lo borrado deja de aparecer en las búsquedas")
     }
 
     // MARK: Perfiles
