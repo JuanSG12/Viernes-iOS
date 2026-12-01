@@ -198,6 +198,8 @@ enum CloudConnectionTester {
         var models: [String] = []
         var suggestedLight: String?
         var suggestedStrong: String?
+        /// Modelos que respondieron de verdad a una petición de prueba (Gemini): estar en la lista no basta.
+        var verified: [String] = []
     }
 
     struct Listing {
@@ -255,6 +257,70 @@ enum CloudConnectionTester {
         return Listing(ids: CloudModelFilter.chatCandidates(OpenAIChatProtocol.parseModelIDs(data)), suggestedLight: nil, suggestedStrong: nil)
     }
 
+    private struct Probe {
+        let works: Bool
+        let failure: ProviderFailure?
+        let text: String
+    }
+
+    /// Una petición real y mínima (`generateContent`) al modelo: Google a veces lista modelos que ya no deja usar.
+    private static func probe(model: String, key: String, session: URLSession) async -> Probe {
+        guard let url = GeminiProtocol.generateURL(model: model), let body = try? GeminiProtocol.probeBody() else {
+            return Probe(works: false, failure: nil, text: "El nombre del modelo no es válido.")
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 25
+        request.setValue(key, forHTTPHeaderField: "x-goog-api-key")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = body
+        do {
+            let (data, response) = try await session.data(for: request)
+            guard let http = response as? HTTPURLResponse else { return Probe(works: false, failure: nil, text: "Respuesta no válida.") }
+            if (200..<300).contains(http.statusCode) { return Probe(works: true, failure: nil, text: "") }
+            let text: String = String(data: data.prefix(4_000), encoding: .utf8) ?? ""
+            let failure: ProviderFailure = ProviderFailureClassifier.classify(status: http.statusCode, headers: ProviderHTTP.lowercased(http), body: text)
+            return Probe(works: false, failure: failure, text: failure.userMessage(provider: "Google Gemini", model: model))
+        } catch let error as URLError {
+            return Probe(works: false, failure: nil, text: CloudEngine.describe(error))
+        } catch {
+            return Probe(works: false, failure: nil, text: error.localizedDescription)
+        }
+    }
+
+    /// Comprueba el modelo elegido con una respuesta real. Si Google lo rechaza como inexistente, prueba (máx. 6, sin cambiar nada
+    /// por el usuario) los demás de la lista y marca los que SÍ responden. Otros fallos (cuota, clave, región) se informan tal cual.
+    private static func verifyGemini(_ settings: CloudBrainSettings, listing: Listing, key: String) async -> Report {
+        let session = makeSession()
+        let selected: String = settings.model
+        let first: Probe = await probe(model: selected, key: key, session: session)
+        if first.works {
+            return Report(ok: true, message: "Conexión correcta: «\(selected)» respondió de verdad (\(listing.ids.count) modelos de conversación listados).",
+                          models: listing.ids, suggestedLight: listing.suggestedLight, suggestedStrong: listing.suggestedStrong, verified: [selected])
+        }
+        if let failure = first.failure, failure.kind != .modelNotFound {
+            return Report(ok: false, message: first.text, models: listing.ids, suggestedLight: listing.suggestedLight, suggestedStrong: listing.suggestedStrong)
+        }
+        var preferred: [String] = []
+        if let light = listing.suggestedLight { preferred.append(light) }
+        if let strong = listing.suggestedStrong { preferred.append(strong) }
+        let order: [String] = GeminiModels.probeOrder(ids: listing.ids, preferred: preferred, excluding: selected)
+        var working: [String] = []
+        for candidate in order {
+            let result: Probe = await probe(model: candidate, key: key, session: session)
+            if result.works { working.append(candidate) }
+            if working.count >= 3 { break }
+        }
+        var message: String = first.text
+        if working.isEmpty {
+            message += " Probé además \(order.count) modelos de la lista y ninguno respondió: puede ser la región, la cuenta o que Google los retiró."
+        } else {
+            message += " Estos SÍ responden con tu clave (toca uno para elegirlo): " + working.joined(separator: ", ") + "."
+        }
+        return Report(ok: false, message: message, models: listing.ids, suggestedLight: listing.suggestedLight,
+                      suggestedStrong: listing.suggestedStrong, verified: working)
+    }
+
     static func test(_ raw: CloudBrainSettings) async -> Report {
         let settings = raw.sanitized()
         let preset = settings.preset
@@ -264,6 +330,9 @@ enum CloudConnectionTester {
         do {
             let listing = try await listModels(settings: settings)
             ProviderHealth.breaker.reset(preset.id)               // la clave funciona: se levanta una pausa anterior
+            if preset.id == CloudProviders.gemini.id, let key = CloudKeyStore.read(providerID: preset.id) {
+                return await verifyGemini(settings, listing: listing, key: key)
+            }
             if listing.ids.isEmpty {
                 return Report(ok: true, message: "Clave aceptada, pero el proveedor no listó modelos de conversación. Prueba a conversar.")
             }

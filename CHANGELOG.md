@@ -11,6 +11,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 - **Sin proveedores externos con Ollama activo**: el enrutador no interviene y las imágenes solo se leen con OCR en el iPhone (no se ofrece Groq/Gemini de visión).
 - **Herramientas reales** con el protocolo de texto de siempre; las confirmaciones no cambian. El ahorro de tokens se aplica también a Ollama (prompts cortos = primera respuesta más rápida en un PC sin GPU).
 - Errores claros: PC apagado o fuera de la red, modelo sin descargar (`ollama pull …`), sin memoria, respuesta cortada. Guía y comandos de firewall en `OLLAMA.md`.
+- **Gemini: «Probar conexión» ahora comprueba de verdad.** Aparecer en la lista de modelos no garantiza que se pueda usar (el modelo `gemini-2.5-flash-lite` aparecía y aun así fallaba). Ahora hace una petición mínima al modelo elegido; si Google lo rechaza como inexistente, prueba hasta 6 más y marca los que SÍ responden (sin cambiar nada solo), y el error cita el texto exacto de Google en vez de uno genérico.
 - Medido en el PC de desarrollo (i7-1165G7, solo CPU): qwen3:8b ≈ 2,5–3 tok/s y ≈ 59 s al leer un prompt nuevo de ≈ 960 tokens (≈ 5 s con el prefijo en caché).
 
 ## [0.8.1-dev] — Motor de inteligencia, ahorro de tokens y disponibilidad multiproveedor

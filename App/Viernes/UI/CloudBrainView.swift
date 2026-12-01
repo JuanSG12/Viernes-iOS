@@ -86,11 +86,13 @@ struct CloudBrainView: View {
                             Button {
                                 model.settings.cloud = CloudBrainSettings(providerID: cloud.providerID, model: id)
                                 self.report = CloudConnectionTester.Report(ok: true, message: "Modelo elegido: «\(id)».", models: report.models,
-                                                                           suggestedLight: report.suggestedLight, suggestedStrong: report.suggestedStrong)
+                                                                           suggestedLight: report.suggestedLight, suggestedStrong: report.suggestedStrong,
+                                                                           verified: report.verified)
                             } label: {
                                 HStack {
                                     Text(id).font(.footnote.monospaced()).foregroundStyle(Theme.textPrimary)
                                     Spacer()
+                                    if report.verified.contains(id) { Text("responde").font(.caption2).foregroundStyle(Theme.accent) }
                                     if id == cloud.model { Image(systemName: "checkmark").foregroundStyle(Theme.accent) }
                                 }
                             }

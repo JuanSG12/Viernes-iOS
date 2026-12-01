@@ -76,6 +76,7 @@ prompt de ≈960 tokens:
 | Modelo | Primer token (prompt nuevo) | Primer token (prefijo en caché) | Generación |
 |---|---|---|---|
 | qwen3:8b | ≈59 s (lectura del prompt ≈17 tok/s) | ≈5 s | ≈2,5–3 tok/s |
+| qwen3:4b | ≈52 s, de ellos ≈20 s de carga en frío | ≈3 s | ≈5 tok/s |
 
 - La **primera respuesta tras cargar el modelo** es la más lenta (carga ≈23 s en frío + lectura del prompt). Ollama reutiliza el prefijo del
   prompt entre turnos, así que los mensajes siguientes son mucho más rápidos mientras el modelo siga en memoria.

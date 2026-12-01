@@ -110,7 +110,9 @@ public struct ProviderFailure: Equatable, Sendable {
             let wait: String = retryAfter.map { " Espera ≈ \(OpenAIChatProtocol.humanDuration($0))." } ?? " Espera un momento."
             return "\(provider) limitó temporalmente las solicitudes\(figures).\(wait)"
         case .modelNotFound:
-            return "\(provider) no tiene disponible el modelo «\(model)» con tu cuenta. Abre Ajustes › Cerebro en la nube › Probar conexión: lista los modelos reales y puedes elegir uno."
+            // El proveedor a veces LISTA modelos que ya no deja usar (p. ej. «ya no está disponible para usuarios nuevos»): se cita su texto.
+            let said: String = providerMessage.map { " Respuesta de \(provider): «\(String($0.prefix(200)))»." } ?? ""
+            return "\(provider) no deja usar el modelo «\(model)» con tu clave (error \(status)).\(said) Abre Ajustes › Cerebro en la nube › Probar conexión: prueba de verdad cada modelo y marca los que funcionan."
         case .invalidKey:
             return "\(provider) rechazó la clave (error \(status)). Revísala o pégala de nuevo en Ajustes › Cerebro en la nube."
         case .authentication:

@@ -31,6 +31,21 @@ public enum GeminiProtocol {
         return URL(string: "\(baseURL)/models/\(model):streamGenerateContent?alt=sse")
     }
 
+    /// Respuesta completa (sin flujo): solo para comprobar que un modelo responde de verdad.
+    public static func generateURL(model: String) -> URL? {
+        guard isValidModelID(model) else { return nil }
+        return URL(string: "\(baseURL)/models/\(model):generateContent")
+    }
+
+    /// Petición mínima de comprobación (unos pocos tokens): aparecer en la lista de modelos NO garantiza que se pueda usar.
+    public static func probeBody() throws -> Data {
+        let body: [String: Any] = [
+            "contents": [["role": "user", "parts": [["text": "Responde solo: ok"]]]],
+            "generationConfig": ["maxOutputTokens": 32, "temperature": 0]
+        ]
+        return try JSONSerialization.data(withJSONObject: body)
+    }
+
     public static func modelsURL(pageToken: String? = nil) -> URL? {
         var text = "\(baseURL)/models?pageSize=200"
         if let token = pageToken, !token.isEmpty,
@@ -183,6 +198,26 @@ public enum GeminiModels {
     }
 
     private static func sortKey(_ model: GeminiModelInfo) -> String { model.id }
+
+    /// Orden en que se comprueban los modelos cuando el elegido no responde: primero los sugeridos, luego los estables antes que las
+    /// vistas previas y la versión más nueva primero. Máximo `limit`: cada comprobación es una petición real.
+    public static func probeOrder(ids: [String], preferred: [String], excluding: String, limit: Int = 6) -> [String] {
+        var ordered: [String] = []
+        for id in preferred where ids.contains(id) && id != excluding && !ordered.contains(id) { ordered.append(id) }
+        var rest: [String] = []
+        for id in ids where id != excluding && !ordered.contains(id) { rest.append(id) }
+        rest.sort { first, second in
+            let firstPreview: Bool = isPreview(first)
+            let secondPreview: Bool = isPreview(second)
+            if firstPreview != secondPreview { return !firstPreview }
+            let firstVersion: Double = versionAndFamily(first).version
+            let secondVersion: Double = versionAndFamily(second).version
+            if firstVersion != secondVersion { return firstVersion > secondVersion }
+            return first < second
+        }
+        ordered.append(contentsOf: rest)
+        return Array(ordered.prefix(limit))
+    }
 
     /// SUGERENCIA (nunca se aplica sola): el modelo estable más nuevo de cada nivel entre los realmente disponibles.
     /// `light` = la familia «flash-lite» (tareas frecuentes); `strong` = «flash» (o «pro» si no hay).
