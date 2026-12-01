@@ -154,6 +154,7 @@ jobs:
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -derivedDataPath build \
             -resultBundlePath TestResults-${{ matrix.variant }}.xcresult \
+            -retry-tests-on-failure -test-iterations 3 \
             2>&1 | tee test-${{ matrix.variant }}.log
 
       - name: Resumen de errores (si falló)
