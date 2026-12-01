@@ -167,10 +167,11 @@ enum OllamaConnectionTester {
     }
 
     static func test(_ raw: OllamaSettings, session: URLSession? = nil) async -> Report {
-        let settings = raw.sanitized()
-        if let problem = OllamaAddress.problem(host: settings.host, port: settings.port) {
+        // Se valida lo que escribió el usuario ANTES de sanear: sanear borra un host no local y se perdería el motivo (localhost…).
+        if let problem = OllamaAddress.problem(host: raw.host, port: raw.port) {
             return Report(ok: false, message: OllamaAddress.message(for: problem))
         }
+        let settings = raw.sanitized()
         guard let versionURL = settings.url(path: "/api/version"), let tagsURL = settings.url(path: "/api/tags") else {
             return Report(ok: false, message: "Dirección de Ollama no válida.")
         }
