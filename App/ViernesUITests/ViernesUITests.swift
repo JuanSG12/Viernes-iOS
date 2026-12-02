@@ -36,6 +36,19 @@ final class ViernesUITests: XCTestCase {
         while !element.exists && attempts < 10 { app.swipeDown(); attempts += 1 }
     }
 
+    /// Desplaza la lista hasta que el centro de la fila esté claramente dentro de la ventana (sin usar `isHittable`).
+    private func bringOnScreen(_ row: XCUIElement, in app: XCUIApplication) {
+        let screen = app.windows.firstMatch.frame
+        let margin: CGFloat = 80
+        var attempts = 0
+        while attempts < 10 && row.exists {
+            let middle: CGFloat = row.frame.midY
+            if middle > screen.minY + margin && middle < screen.maxY - margin { break }
+            if middle <= screen.minY + margin { app.swipeDown() } else { app.swipeUp() }
+            attempts += 1
+        }
+    }
+
     /// Los controles secundarios viven en el menú «Más» (referencia visual). Se busca por identificador y, si hace falta, por texto.
     private func menuItem(_ app: XCUIApplication, id: String, label: String) -> XCUIElement {
         let byID = app.buttons[id]
@@ -113,9 +126,9 @@ final class ViernesUITests: XCTestCase {
             let row = app.buttons[destination.id]
             reveal(row, in: app)
             XCTAssertTrue(row.waitForExistence(timeout: 5), "Falta la fila \(destination.id)")
-            // Tras desplazar la lista, la fila puede seguir en movimiento: se espera a que sea tocable y se reintenta una vez.
-            let hittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: row)
-            _ = XCTWaiter().wait(for: [hittable], timeout: 5)
+            // La fila debe quedar DENTRO de la pantalla antes de tocarla. No se consulta `isHittable`: en filas de lista fuera de pantalla
+            // XCTest lo da por error («Activation point invalid») en vez de devolver falso. Se mira su posición y se desplaza.
+            bringOnScreen(row, in: app)
             var opened = false
             for _ in 0..<2 where !opened {
                 row.tap()
